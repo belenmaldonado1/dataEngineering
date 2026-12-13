@@ -6,7 +6,7 @@ Origen: calendario generado + silver.holidays (feriados de EE.UU.).
 
 from datetime import date
 
-from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 from flights.common.quality import check_table
@@ -39,6 +39,11 @@ COMMENT 'Dimensión fecha: una fila por día del rango procesado, con los feriad
 """
 
 
+def date_key(d: Column) -> Column:
+    """Convierte una fecha en la clave de dim_date (AAAAMMDD). La usa también fact_flights."""
+    return F.year(d) * 10000 + F.month(d) * 100 + F.dayofmonth(d)
+
+
 def holidays_by_date(holidays: DataFrame) -> DataFrame:
     """Deja una fila por fecha: si dos feriados caen el mismo día, junta sus nombres."""
     return holidays.groupBy("holiday_date").agg(
@@ -61,7 +66,7 @@ def build_dim_date(spark: SparkSession, start_date: str, end_date: str, holidays
     return dates.join(
         holidays_by_date(holidays), d == F.col("holiday_date"), "left"
     ).select(
-        (F.year(d) * 10000 + F.month(d) * 100 + F.dayofmonth(d)).alias("date_key"),
+        date_key(d).alias("date_key"),
         d,
         F.year(d).alias("year"),
         F.quarter(d).alias("quarter"),

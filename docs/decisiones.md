@@ -57,3 +57,15 @@ Evidencia: `exploracion/01_cortes_clima.ipynb`.
 | Se conservan las 24 combinaciones aunque 3 no tengan horas y otras tengan pocas | Toda combinación posible tiene su fila, así cualquier vuelo se vincula. En los análisis se agrupa por una sola categoría o se descartan grupos chicos |
 | Vuelos sin clima (orígenes fuera de los 50) → `weather_key` 0 "Sin dato" | Todo vuelo se vincula con la dimensión (integridad referencial) sin perder vuelos ni inventar clima |
 | Los valores exactos de clima (temperatura, mm, km/h) se guardan en `fact_flights` | Permite responder sin Silver y cambiar los cortes sin volver a cruzar con el clima |
+
+## fact_flights
+
+| Decisión | Justificación |
+|---|---|
+| Grano: un vuelo programado por fila (5.819.079), incluidos cancelados y desviados; clave `flight_id` de Silver | Lo pide la consigna; los cancelados y desviados son parte del análisis de puntualidad |
+| Claves foráneas declaradas hacia las 4 dimensiones (aeropuerto dos veces: origen y destino) y controladas en código | Unity Catalog muestra el modelo conectado; el control garantiza que todo vuelo se vincule con cada dimensión (integridad referencial) |
+| Clima de la hora redondeada hacia abajo: un vuelo de las 14:35 toma el dato de las 14:00 (lluvia y nieve de 13:00 a 14:00) | Usa solo información anterior a la salida programada (sin fuga de información), y el clima de un vuelo es el mismo en el modelo estrella y en la tabla de ML. La consigna indica suponer pronóstico perfecto en la hora de salida |
+| Cruce en hora local en los dos lados, con una sola fila de clima por aeropuerto y hora local | Los horarios de vuelos están en hora local. El 1 de noviembre la 1:00 ocurre dos veces (fin del horario de verano): sin este ajuste, esos vuelos se duplicarían |
+| `is_arrival_delayed_15` nulo en vuelos cancelados o desviados | No hay llegada. Marcarlos `false` bajaría artificialmente la tasa de demoras, porque contarían como "llegó a tiempo" |
+| Valores exactos de clima en la tabla de hechos (temperatura, mm, km/h, nubosidad) y hora del dato usado | Responde preguntas sin acceder a Silver, permite cambiar los cortes sin volver a cruzar y deja trazabilidad del cruce |
+| Vuelos de orígenes sin clima: `weather_key` 0 y valores de clima nulos | Se conservan todos los vuelos sin inventar clima |
