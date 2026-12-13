@@ -53,6 +53,7 @@ Evidencia: `exploracion/01_cortes_clima.ipynb`.
 | Clave `weather_key` = 100 × nivel de lluvia + 10 × nivel de viento + nieve (ej. 231 = Leve, Fuerte, con nieve); 0 = Sin dato | Clave legible y calculable desde los valores de clima, sin necesidad de un cruce adicional |
 | Lluvia (mm en la hora previa): Sin lluvia < 0,1 · Leve 0,1–2,5 · Moderada 2,5–7,6 · Fuerte ≥ 7,6 | Cortes estándar de intensidad de lluvia; con estos datos todas las categorías tienen horas suficientes (la menor, 261 horas) |
 | Viento (km/h): Calmo < 15 · Moderado 15–25 · Fuerte ≥ 25 | Con los cortes de Beaufort, el 92 % de las horas quedaba en Calmo y casi nada en Fuerte, porque ERA5 promedia 25 km y una hora y suaviza el viento. Se eligieron por distribución: 78,5 % / 18,9 % / 2,6 % de las horas |
-| Nieve: Con nieve (> 0 cm) o Sin nieve | Evento poco frecuente pero muy relevante para demoras |
+| Nieve: Con nieve (> 0 cm) o Sin nieve | Evento poco frecuente (6.011 horas, 1,4 %, en 30 de los 50 aeropuertos) pero muy relevante para las demoras |
+| Se conservan las 24 combinaciones aunque 3 no tengan horas y otras tengan pocas | Toda combinación posible tiene su fila, así cualquier vuelo se vincula. En los análisis se agrupa por una sola categoría o se descartan grupos chicos |
 | Vuelos sin clima (orígenes fuera de los 50) → `weather_key` 0 "Sin dato" | Todo vuelo se vincula con la dimensión (integridad referencial) sin perder vuelos ni inventar clima |
 | Los valores exactos de clima (temperatura, mm, km/h) se guardan en `fact_flights` | Permite responder sin Silver y cambiar los cortes sin volver a cruzar con el clima |
