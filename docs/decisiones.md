@@ -69,3 +69,12 @@ Evidencia: `exploracion/01_cortes_clima.ipynb`.
 | `is_arrival_delayed_15` nulo en vuelos cancelados o desviados | No hay llegada. Marcarlos `false` bajaría artificialmente la tasa de demoras, porque contarían como "llegó a tiempo" |
 | Valores exactos de clima en la tabla de hechos (temperatura, mm, km/h, nubosidad) y hora del dato usado | Responde preguntas sin acceder a Silver, permite cambiar los cortes sin volver a cruzar y deja trazabilidad del cruce |
 | Vuelos de orígenes sin clima: `weather_key` 0 y valores de clima nulos | Se conservan todos los vuelos sin inventar clima |
+
+## Consultas de la consigna (gold/06_consultas.ipynb)
+
+| Decisión | Justificación |
+|---|---|
+| Consulta 1: la tasa se calcula sobre los vuelos que llegaron | Cancelados y desviados no tienen llegada; se muestran aparte los vuelos programados para ver cuántos quedan fuera |
+| Consulta 2: los 10 aeropuertos se eligen por cantidad de vuelos programados; se promedian los 10 juntos por categoría de lluvia y viento | Responde la pregunta tal como está planteada; los grupos con menos de 500 vuelos se marcan como poco confiables |
+| Consulta 2: el retraso promedio incluye salidas adelantadas y se acompaña del % de salidas demoradas 15 minutos o más | El promedio solo puede esconder demoras compensadas por salidas adelantadas |
+| Consulta 3: ruta = par origen → destino con sentido; el mínimo de 1.000 se cuenta sobre vuelos programados y el promedio sobre los que llegaron | Ida y vuelta pueden comportarse distinto; los cancelados no tienen demora de llegada |
