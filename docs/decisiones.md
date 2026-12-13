@@ -78,3 +78,22 @@ Evidencia: `exploracion/01_cortes_clima.ipynb`.
 | Consulta 2: los 10 aeropuertos se eligen por cantidad de vuelos programados; se promedian los 10 juntos por categoría de lluvia y viento | Responde la pregunta tal como está planteada; los grupos con menos de 500 vuelos se marcan como poco confiables |
 | Consulta 2: el retraso promedio incluye salidas adelantadas y se acompaña del % de salidas demoradas 15 minutos o más | El promedio solo puede esconder demoras compensadas por salidas adelantadas |
 | Consulta 3: ruta = par origen → destino con sentido; el mínimo de 1.000 se cuenta sobre vuelos programados y el promedio sobre los que llegaron | Ida y vuelta pueden comportarse distinto; los cancelados no tienen demora de llegada |
+
+## ml_flight_delay_training (Gold B)
+
+Evidencia: `exploracion/02_tabla_ml.ipynb`.
+
+| Decisión | Justificación |
+|---|---|
+| Fuente: `gold.fact_flights` (más `silver.weather` para acumulados y `silver.holidays` para calendario) | El clima de cada vuelo es exactamente el mismo que en el modelo estrella, y no se repite el cruce de 5,8 millones de vuelos con el clima |
+| Población: 4.636.797 vuelos completados con clima en el origen (79,7 %). Excluidos: 89.884 cancelados, 15.187 desviados y 1.077.211 completados sin clima | Definición de la consigna. Las exclusiones quedan registradas en `ml_flight_delay_training_log` |
+| Objetivo `target_arrival_delayed_15` entero 1/0 | Formato directo para cualquier librería de ML |
+| Predictoras de calendario, ruta y programación, clima en el origen e historial | Las cuatro familias que pide la consigna |
+| Lluvia y nieve acumuladas en las 3 horas previas | El clima de las horas anteriores (pista mojada o nevada, demoras que se acumulan) también influye; solo usa datos anteriores a la salida |
+| Historial: proporción de llegadas demoradas de los 7 días anteriores por ruta, aerolínea y origen, nunca del mismo día | A la hora de salida todavía no se sabe cómo terminaron los otros vuelos de ese día. Se calcula con todos los vuelos completados, tengan clima o no |
+| Historial nulo con menos de 5 vuelos en la ventana, más una columna con la cantidad de vuelos | Distingue "0 % de demoras" de "no hay datos" sin excluir filas (por ejemplo, los primeros días de enero) |
+| Excluidas como predictoras: operación real, estado final, causas de demora y `tail_number` | Regla de la consigna. La matrícula permitiría reconstruir el retraso del vuelo anterior del mismo avión. Un control frena la carga si se cuela alguna |
+| Partición temporal: train ene–ago (67 %), validation sep–oct (16,5 %), test nov–dic (16,4 %); fechas configurables | Cercana a 70/15/15; la prueba usa los meses más recientes, como en la realidad, e incluye diciembre (fiestas). Limitación: la validación cae en el período más puntual del año (13 % de demoras contra 19 % promedio) |
+| Sin balancear clases en la tabla (19,1 % demorados) | La tabla sirve a distintos modelos; balancear validación o prueba distorsiona las métricas. Al entrenar se usan pesos por clase y métricas de la clase positiva (precisión, recall, F1), no exactitud |
+| Diccionario de datos generado de una sola lista: estructura, comentarios de Unity Catalog y tabla `ml_flight_delay_training_dictionary` | Lo pide la consigna (nombre, tipo, descripción, origen y disponibilidad) y nunca puede quedar desactualizado respecto de la tabla |
+| Se asume pronóstico perfecto del clima en la hora de salida | Simplificación indicada por la consigna: los datos son de reanálisis, no pronósticos reales |

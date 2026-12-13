@@ -84,9 +84,10 @@ CANCELLATION_REASONS = {
 }
 
 
-def weather_by_local_hour(weather: DataFrame) -> DataFrame:
-    """Deja una fila de clima por aeropuerto, fecha y hora local.
-    El 1 de noviembre la 1:00 se repite: se queda con la primera (la más temprana en UTC)."""
+def weather_by_local_hour(weather: DataFrame, values: list[str] = WEATHER_VALUES) -> DataFrame:
+    """Deja una fila de clima por aeropuerto, fecha y hora local, con las columnas de `values`.
+    El 1 de noviembre la 1:00 se repite: se queda con la primera (la más temprana en UTC).
+    La usan fact_flights y la tabla de ML, así las dos eligen la misma hora."""
     first = Window.partitionBy("airport_code", "_w_date", "_w_hour").orderBy("weather_datetime_utc")
 
     return (
@@ -100,7 +101,7 @@ def weather_by_local_hour(weather: DataFrame) -> DataFrame:
             "_w_date",
             "_w_hour",
             "weather_datetime_local",
-            *WEATHER_VALUES,
+            *values,
         )
     )
 
