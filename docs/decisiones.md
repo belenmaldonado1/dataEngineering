@@ -90,10 +90,17 @@ Evidencia: `exploracion/02_tabla_ml.ipynb`.
 | Objetivo `target_arrival_delayed_15` entero 1/0 | Formato directo para cualquier librería de ML |
 | Predictoras de calendario, ruta y programación, clima en el origen e historial | Las cuatro familias que pide la consigna |
 | Lluvia y nieve acumuladas en las 3 horas previas | El clima de las horas anteriores (pista mojada o nevada, demoras que se acumulan) también influye; solo usa datos anteriores a la salida |
-| Historial: proporción de llegadas demoradas de los 7 días anteriores por ruta, aerolínea y origen, nunca del mismo día | A la hora de salida todavía no se sabe cómo terminaron los otros vuelos de ese día. Se calcula con todos los vuelos completados, tengan clima o no |
+| Historial: proporción de llegadas demoradas por ruta, aerolínea y origen, nunca del mismo día | A la hora de salida todavía no se sabe cómo terminaron los otros vuelos de ese día. Se calcula con todos los vuelos completados, tengan clima o no |
+| Dos ventanas de historial: 7 y 28 días | 7 días capta lo que está pasando ahora (rachas de mal clima, problemas operativos); 28 días, cómo es de costumbre, con menos ruido y más rutas con historial. Juntas permiten detectar cuándo algo está peor que lo habitual. Las dos son semanas completas, así cada día de la semana pesa lo mismo. La posición dentro del mes la capta `day_of_month`, no el historial |
 | Historial nulo con menos de 5 vuelos en la ventana, más una columna con la cantidad de vuelos | Distingue "0 % de demoras" de "no hay datos" sin excluir filas (por ejemplo, los primeros días de enero) |
 | Excluidas como predictoras: operación real, estado final, causas de demora y `tail_number` | Regla de la consigna. La matrícula permitiría reconstruir el retraso del vuelo anterior del mismo avión. Un control frena la carga si se cuela alguna |
 | Partición temporal: train ene–ago (67 %), validation sep–oct (16,5 %), test nov–dic (16,4 %); fechas configurables | Cercana a 70/15/15; la prueba usa los meses más recientes, como en la realidad, e incluye diciembre (fiestas). Limitación: la validación cae en el período más puntual del año (13 % de demoras contra 19 % promedio) |
 | Sin balancear clases en la tabla (19,1 % demorados) | La tabla sirve a distintos modelos; balancear validación o prueba distorsiona las métricas. Al entrenar se usan pesos por clase y métricas de la clase positiva (precisión, recall, F1), no exactitud |
 | Diccionario de datos generado de una sola lista: estructura, comentarios de Unity Catalog y tabla `ml_flight_delay_training_dictionary` | Lo pide la consigna (nombre, tipo, descripción, origen y disponibilidad) y nunca puede quedar desactualizado respecto de la tabla |
 | Se asume pronóstico perfecto del clima en la hora de salida | Simplificación indicada por la consigna: los datos son de reanálisis, no pronósticos reales |
+
+## Mejoras posibles (no incluidas)
+
+| Mejora | Por qué podría servir | Por qué no se incluyó |
+|---|---|---|
+| Vacaciones escolares como predictora del modelo de ML | En vacaciones viajan más familias: vuelos llenos y aeropuertos congestionados | En EE.UU. no hay un calendario escolar nacional (cada estado o distrito fija el suyo) ni una API gratuita. Habría que armar una tabla manual con períodos aproximados (spring break en marzo, verano de mediados de junio a agosto, semana de Acción de Gracias, fiestas de fin de año), que sería un supuesto propio. El mes y la semana del año ya capturan parte de ese efecto |

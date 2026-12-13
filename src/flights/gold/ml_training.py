@@ -25,6 +25,7 @@ _CAL = "Antes de la salida: calendario"
 _PROG = "Antes de la salida: programación del vuelo"
 _WEATHER = "Antes de la salida: supuesto de pronóstico perfecto en la hora de salida (dato de reanálisis)"
 _HIST = "Antes de la salida: solo vuelos de los 7 días anteriores, nunca del mismo día"
+_HIST28 = "Antes de la salida: solo vuelos de los 28 días anteriores, nunca del mismo día"
 
 # Diccionario de datos: (nombre, tipo, descripción, origen, disponibilidad).
 # De esta lista salen la estructura de la tabla, sus comentarios y la tabla del diccionario.
@@ -63,6 +64,12 @@ COLUMNS = [
     ("airline_flights_7d", "INT", "Vuelos completados de la aerolínea en los 7 días anteriores", "fact_flights", _HIST),
     ("origin_delay_rate_7d", "DOUBLE", "Proporción de llegadas demoradas de los vuelos que salen del origen, 7 días anteriores. Nulo si hubo menos de 5 vuelos", "fact_flights", _HIST),
     ("origin_flights_7d", "INT", "Vuelos completados desde el origen en los 7 días anteriores", "fact_flights", _HIST),
+    ("route_delay_rate_28d", "DOUBLE", "Proporción de llegadas demoradas 15 minutos o más en la ruta, 28 días anteriores. Nulo si hubo menos de 5 vuelos", "fact_flights", _HIST28),
+    ("route_flights_28d", "INT", "Vuelos completados en la ruta en los 28 días anteriores", "fact_flights", _HIST28),
+    ("airline_delay_rate_28d", "DOUBLE", "Proporción de llegadas demoradas de la aerolínea, 28 días anteriores. Nulo si hubo menos de 5 vuelos", "fact_flights", _HIST28),
+    ("airline_flights_28d", "INT", "Vuelos completados de la aerolínea en los 28 días anteriores", "fact_flights", _HIST28),
+    ("origin_delay_rate_28d", "DOUBLE", "Proporción de llegadas demoradas de los vuelos que salen del origen, 28 días anteriores. Nulo si hubo menos de 5 vuelos", "fact_flights", _HIST28),
+    ("origin_flights_28d", "INT", "Vuelos completados desde el origen en los 28 días anteriores", "fact_flights", _HIST28),
 ]
 NAMES = [c[0] for c in COLUMNS]
 
@@ -77,7 +84,9 @@ FORBIDDEN = [
     "is_arrival_delayed_15", "tail_number",
 ]
 
-HISTORY_DAYS = 7
+# Ventanas del historial: 7 días (lo que pasa ahora) y 28 días (cómo es de costumbre).
+# Las dos son semanas completas: cada día de la semana aparece la misma cantidad de veces.
+HISTORY_WINDOWS = [7, 28]
 HISTORY_MIN_FLIGHTS = 5
 
 
@@ -143,23 +152,23 @@ def _with_day(df: DataFrame) -> DataFrame:
     )
 
 
-def history(completed: DataFrame, keys: list[str], prefix: str) -> DataFrame:
-    """Por cada clave y día, vuelos y proporción de llegadas demoradas en los 7 días
-    anteriores (del día -7 al día -1). Nunca incluye el mismo día: a la hora de salida
-    todavía no se sabe cómo terminaron los vuelos de ese día."""
+def history(completed: DataFrame, keys: list[str], prefix: str, days: int) -> DataFrame:
+    """Por cada clave y día, vuelos y proporción de llegadas demoradas en los `days`
+    días anteriores (del día -days al día -1). Nunca incluye el mismo día: a la hora
+    de salida todavía no se sabe cómo terminaron los vuelos de ese día."""
     daily = completed.groupBy(*keys, "_day").agg(
         F.count("*").alias("_n"),
         F.sum(F.col("is_arrival_delayed_15").cast("int")).alias("_d"),
     )
-    previous = Window.partitionBy(*keys).orderBy("_day").rangeBetween(-HISTORY_DAYS, -1)
+    previous = Window.partitionBy(*keys).orderBy("_day").rangeBetween(-days, -1)
     flights = F.coalesce(F.sum("_n").over(previous), F.lit(0))
     delayed = F.sum("_d").over(previous)
 
     return daily.select(
         *keys,
         "_day",
-        F.when(flights >= HISTORY_MIN_FLIGHTS, delayed / flights).alias(f"{prefix}_delay_rate_7d"),
-        flights.cast("int").alias(f"{prefix}_flights_7d"),
+        F.when(flights >= HISTORY_MIN_FLIGHTS, delayed / flights).alias(f"{prefix}_delay_rate_{days}d"),
+        flights.cast("int").alias(f"{prefix}_flights_{days}d"),
     )
 
 
@@ -226,7 +235,8 @@ def build_ml_training(
         (["airline_code"], "airline"),
         (["origin_airport_code"], "origin"),
     ]:
-        ml = ml.join(history(completed, keys, prefix), [*keys, "_day"], "left")
+        for days in HISTORY_WINDOWS:
+            ml = ml.join(history(completed, keys, prefix, days), [*keys, "_day"], "left")
 
     acc = weather_3h(weather)
     ml = ml.join(

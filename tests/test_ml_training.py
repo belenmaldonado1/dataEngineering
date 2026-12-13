@@ -119,16 +119,20 @@ def test_ninguna_columna_prohibida_llega_a_la_tabla(spark):
     assert not set(ml.columns) & set(FORBIDDEN)
 
 
-def test_el_historial_usa_los_7_dias_anteriores_y_nunca_el_mismo_dia(spark):
+def test_el_historial_usa_los_dias_anteriores_y_nunca_el_mismo_dia(spark):
     rows = [_fact_row("objetivo", day=15, delayed=False)]
-    rows += [_fact_row(f"previo_{i}", day=10, delayed=True) for i in range(6)]       # dentro de la ventana
-    rows += [_fact_row(f"mismo_dia_{i}", day=15, delayed=False) for i in range(3)]   # mismo día: no cuenta
-    rows += [_fact_row(f"viejo_{i}", day=7, delayed=False) for i in range(10)]       # 8 días antes: no cuenta
+    rows += [_fact_row(f"previo_{i}", day=10, delayed=True) for i in range(6)]       # 5 días antes
+    rows += [_fact_row(f"mismo_dia_{i}", day=15, delayed=False) for i in range(3)]   # mismo día: nunca cuenta
+    rows += [_fact_row(f"viejo_{i}", day=7, delayed=False) for i in range(10)]       # 8 días antes
     _, ml = _build(spark, rows)
 
     row = _row(ml, "objetivo")
+    # 7 días: solo los 6 vuelos de 5 días antes, todos demorados.
     assert row.route_flights_7d == 6
     assert row.route_delay_rate_7d == 1.0
+    # 28 días: también los 10 de 8 días antes, ninguno demorado: 6 de 16.
+    assert row.route_flights_28d == 16
+    assert row.route_delay_rate_28d == pytest.approx(6 / 16)
 
 
 def test_el_historial_queda_nulo_con_menos_de_5_vuelos_previos(spark):
