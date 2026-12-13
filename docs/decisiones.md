@@ -99,11 +99,14 @@ Evidencia: `exploracion/02_tabla_ml.ipynb`.
 | Diccionario de datos generado de una sola lista: estructura, comentarios de Unity Catalog y tabla `ml_flight_delay_training_dictionary` | Lo pide la consigna (nombre, tipo, descripción, origen y disponibilidad) y nunca puede quedar desactualizado respecto de la tabla |
 | Se asume pronóstico perfecto del clima en la hora de salida | Simplificación indicada por la consigna: los datos son de reanálisis, no pronósticos reales |
 
-## Mejoras posibles (no incluidas)
+### Cómo se evita mirar al futuro en el historial
 
-| Mejora | Por qué podría servir | Por qué no se incluyó |
-|---|---|---|
-| Vacaciones escolares como predictora del modelo de ML | En vacaciones viajan más familias: vuelos llenos y aeropuertos congestionados | En EE.UU. no hay un calendario escolar nacional (cada estado o distrito fija el suyo) ni una API gratuita. Habría que armar una tabla manual con períodos aproximados (spring break en marzo, verano de mediados de junio a agosto, semana de Acción de Gracias, fiestas de fin de año), que sería un supuesto propio. El mes y la semana del año ya capturan parte de ese efecto |
+| Decisión | Justificación |
+|---|---|
+| El historial se calcula por día, con una ventana que va del día −7 (o −28) al día −1 respecto del vuelo (`rangeBetween(-días, -1)` en `history`) | Ejemplo: un vuelo ATL → LGA del 15 de marzo usa los vuelos ATL → LGA del 8 al 14 de marzo. Ningún vuelo del mismo día ni posterior entra en el cálculo |
+| Se descarta también el mismo día, aunque un vuelo de la tarde podría conocer los de la mañana | Es más simple y seguro: no hay que controlar hora por hora qué vuelo ya había aterrizado. Se pierde algo de información reciente, pero se garantiza que no haya fuga |
+| En validación y prueba, el historial usa vuelos de la partición anterior (por ejemplo, el 3 de septiembre usa fines de agosto) | No es fuga: son datos del pasado, que se conocerían al momento de predecir. Lo prohibido es lo inverso, y la ventana hacia atrás lo impide |
+| Controles | Pruebas en `tests/test_ml_training.py`: el mismo día no se cuenta, el día −8 no entra en la ventana de 7 (ni el −29 en la de 28), y los conteos son exactos (6 vuelos en 7 días y 16 en 28 con los datos de ejemplo). `check_ml_training` frena la carga si llega una columna que solo se conoce después del vuelo |
 
 ### Resultado de la carga (corrida del 2026-12-13)
 
@@ -117,3 +120,30 @@ Evidencia: `exploracion/02_tabla_ml.ipynb`.
 La validación confirma la limitación prevista: 12,9 % de demorados contra 20,8 % en entrenamiento. Al elegir umbrales con validación hay que tenerlo en cuenta; la prueba (18,3 %) está más cerca del promedio.
 
 Historial nulo: 10.977 vuelos sin historial de aerolínea ni de origen, todos en entrenamiento; corresponden al 1 de enero, el único día sin días previos. El historial de ruta queda nulo en 30.903 vuelos con 7 días y en 22.502 con 28 días (entrenamiento); en validación y prueba, la ventana de 28 días reduce los nulos de ruta de 2.314 a 514 y de 2.997 a 1.081.
+
+## Tablas Gold y resultados de las corridas (2026-12-13)
+
+| Tabla | Tipo | Filas | Clave | Notebook |
+|---|---|---|---|---|
+| `dim_airline` | Dimensión | 14 | `airline_code` | `gold/01_dim_airline` |
+| `dim_airport` | Dimensión | 322 (50 con clima, 3 con coordenadas corregidas) | `airport_code` | `gold/02_dim_airport` |
+| `dim_date` | Dimensión | 365 (104 de fin de semana, 13 con feriado) | `date_key` | `gold/03_dim_date` |
+| `dim_weather` | Dimensión | 25 (24 combinaciones + "Sin dato") | `weather_key` | `gold/04_dim_weather` |
+| `fact_flights` | Hechos | 5.819.079 (89.884 cancelados, 15.187 desviados, 18,6 % de llegadas demoradas) | `flight_id` | `gold/05_fact_flights` |
+| `ml_flight_delay_training` | Tabla de ML | 4.636.797 (40 columnas) | `flight_id` | `gold/07_ml_flight_delay_training` |
+| `ml_flight_delay_training_dictionary` | Diccionario de datos | 1 fila por columna de la tabla de ML | `column_name` | `gold/07_ml_flight_delay_training` |
+| `ml_flight_delay_training_log` | Registro de filas | 8 | `position` (orden, sin clave declarada) | `gold/07_ml_flight_delay_training` |
+
+Cobertura de clima en `fact_flights`: los 4.717.063 vuelos (81 %) que salen de los 50 aeropuertos con clima encontraron su hora de clima (0 "Sin dato"); los 1.102.016 restantes quedan en "Sin dato". Con clima en 50 de 322 aeropuertos se cubre el 81 % de los vuelos.
+
+### Resultados principales de las consultas (`gold/06_consultas`)
+
+- **Consulta 1:** septiembre y octubre son los meses más puntuales; los picos están en febrero, junio–julio y diciembre. Spirit es la menos puntual (47,4 % en junio); Hawaiian, Alaska y Delta las más puntuales. US Airways tiene datos solo de enero a junio, por la fusión con American (que pasa de 44.360 a 81.434 vuelos en julio).
+- **Consulta 2:** en los 10 aeropuertos con más vuelos (ATL, ORD, DFW, DEN, LAX, SFO, IAH, PHX, LAS, MSP; 2.102.674 vuelos que salieron), la lluvia es el factor principal: de 8,9 minutos de retraso promedio sin lluvia y con viento calmo se pasa a 34–50,9 minutos con lluvia moderada. El viento suma dentro de cada nivel de lluvia. La lluvia fuerte no es concluyente (grupos de 243 a 707 vuelos).
+- **Consulta 3:** la ruta con más retraso es DCA → JFK (20,3 minutos promedio; el 11 % de sus vuelos no llegó). Nueva York aparece en 4 de las 10 rutas y Chicago O'Hare en 3.
+
+## Mejoras posibles (no incluidas)
+
+| Mejora | Por qué podría servir | Por qué no se incluyó |
+|---|---|---|
+| Vacaciones escolares como predictora del modelo de ML | En vacaciones viajan más familias: vuelos llenos y aeropuertos congestionados | En EE.UU. no hay un calendario escolar nacional (cada estado o distrito fija el suyo) ni una API gratuita. Habría que armar una tabla manual con períodos aproximados (spring break en marzo, verano de mediados de junio a agosto, semana de Acción de Gracias, fiestas de fin de año), que sería un supuesto propio. El mes y la semana del año ya capturan parte de ese efecto |
