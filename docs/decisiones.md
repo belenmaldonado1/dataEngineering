@@ -104,3 +104,16 @@ Evidencia: `exploracion/02_tabla_ml.ipynb`.
 | Mejora | Por qué podría servir | Por qué no se incluyó |
 |---|---|---|
 | Vacaciones escolares como predictora del modelo de ML | En vacaciones viajan más familias: vuelos llenos y aeropuertos congestionados | En EE.UU. no hay un calendario escolar nacional (cada estado o distrito fija el suyo) ni una API gratuita. Habría que armar una tabla manual con períodos aproximados (spring break en marzo, verano de mediados de junio a agosto, semana de Acción de Gracias, fiestas de fin de año), que sería un supuesto propio. El mes y la semana del año ya capturan parte de ese efecto |
+
+### Resultado de la carga (corrida del 2026-12-13)
+
+| Partición | Vuelos | % del total | % demorados |
+|---|---|---|---|
+| train (ene–ago) | 3.109.074 | 67,1 % | 20,8 % |
+| validation (sep–oct) | 768.088 | 16,6 % | 12,9 % |
+| test (nov–dic) | 759.635 | 16,4 % | 18,3 % |
+| **Total** | **4.636.797** | 100 % | 19,1 % |
+
+La validación confirma la limitación prevista: 12,9 % de demorados contra 20,8 % en entrenamiento. Al elegir umbrales con validación hay que tenerlo en cuenta; la prueba (18,3 %) está más cerca del promedio.
+
+Historial nulo: 10.977 vuelos sin historial de aerolínea ni de origen, todos en entrenamiento; corresponden al 1 de enero, el único día sin días previos. El historial de ruta queda nulo en 30.903 vuelos con 7 días y en 22.502 con 28 días (entrenamiento); en validación y prueba, la ventana de 28 días reduce los nulos de ruta de 2.314 a 514 y de 2.997 a 1.081.
