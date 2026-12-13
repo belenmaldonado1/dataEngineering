@@ -1,0 +1,14 @@
+[project]
+name = "flights"
+version = "0.1.0"
+description = "Pipeline Medallion de vuelos domésticos de EE.UU. 2015"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+# En Databricks pyspark ya viene instalado; esto es para correr las pruebas fuera.
+dev = ["pyspark>=3.5", "pytest>=8"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
