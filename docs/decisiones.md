@@ -43,6 +43,18 @@ Decisiones de diseño del pipeline, con su justificación. Sirve de base para el
 | Weather: la API devuelve las horas con un único desfase (sin horario de verano); se pasa a UTC con ese desfase y después a hora local con la zona horaria | `weather_datetime_local` es la hora local real, la misma que usan los vuelos. `weather_date` y `weather_hour` conservan la hora tal como vino de la API |
 | Holidays: `is_national_public_holiday` = feriado de todo el país y de tipo Public | Nager.Date también devuelve feriados que valen solo en algunos estados |
 
+### Resultado de los controles (corrida del 2026-12-13)
+
+Los 46 controles registrados en `silver.quality_results` pasaron (44 de nivel `error` y 2 de nivel `warning`):
+
+| Tabla | Controles | Resultado destacado |
+|---|---|---|
+| airlines | 5 | Sin claves repetidas ni nulos; mismas filas que Bronze |
+| airports | 8 | Coordenadas completas y en rango; 3 corregidas, las esperadas |
+| flights | 19 | Mismos vuelos que Bronze; todos los IDs numéricos con equivalencia única y corregidos; todo vuelo con su aerolínea y sus aeropuertos; los 50 orígenes con más vuelos tienen clima |
+| weather | 8 | JSON válido; una fila por aeropuerto y hora UTC; ningún valor fuera de rango |
+| holidays | 6 | Mismos feriados que el JSON, todos dentro del período y sin duplicados |
+
 ## Gold: reglas generales
 
 | Decisión | Justificación |
