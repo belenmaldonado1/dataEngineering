@@ -45,6 +45,10 @@ resources:
         timezone_id: America/Argentina/Buenos_Aires
         pause_status: PAUSED
 
+      # Serverless en modo estándar: más barato que el optimizado; solo tarda un poco más en
+      # arrancar, algo que no importa en un proceso por lotes.
+      performance_target: STANDARD
+
       # Una sola corrida a la vez: dos corridas simultáneas escribirían las mismas tablas.
       max_concurrent_runs: 1
       timeout_seconds: 10800  # 3 horas para el Job completo
