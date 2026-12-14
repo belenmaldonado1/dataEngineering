@@ -1,4 +1,4 @@
-"""Escritura de tablas Gold, re-ejecutable sin duplicar datos."""
+"""Escritura de tablas, re-ejecutable sin duplicar datos."""
 
 from pyspark.sql import DataFrame, SparkSession
 
@@ -14,3 +14,15 @@ def overwrite_table(spark: SparkSession, df: DataFrame, table: str, ddl: str, **
     columns = spark.table(table).columns
     df.select(*columns).createOrReplaceTempView("_filas_nuevas")
     spark.sql(f"INSERT OVERWRITE {table} SELECT * FROM _filas_nuevas")
+
+
+def replace_table(spark: SparkSession, df: DataFrame, table: str, comment: str) -> None:
+    """Reemplaza la tabla completa (datos y estructura) y le pone su descripción
+    en Unity Catalog. La usan Bronze y Silver, cuya estructura sale de los datos:
+    correrlo varias veces deja siempre el mismo resultado."""
+    (
+        df.write.mode("overwrite")
+        .option("overwriteSchema", True)
+        .saveAsTable(table)
+    )
+    spark.sql(f"COMMENT ON TABLE {table} IS '{comment.replace(chr(39), chr(39) * 2)}'")

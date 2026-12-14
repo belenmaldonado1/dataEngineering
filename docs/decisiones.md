@@ -7,10 +7,41 @@ Decisiones de diseño del pipeline, con su justificación. Sirve de base para el
 | Decisión | Justificación |
 |---|---|
 | La lógica vive en módulos Python (`src/flights/`) y los notebooks solo leen parámetros, llaman a esos módulos y guardan | La consigna pide módulos importables y notebooks delgados. Además permite probar la lógica con datos inventados, sin correr el pipeline |
-| Controles y escritura compartidos en `src/flights/common/` (`check_table`, `overwrite_table`) | Se escriben una vez y los usan todas las tablas; en Silver el mismo control está copiado en cada notebook |
+| Controles, escritura y trazabilidad compartidos en `src/flights/common/` (`quality.py`, `tables.py`, `ingestion.py`) | Se escriben una vez y los usan las tres capas; antes, en Silver, el mismo control estaba copiado en cada notebook |
+| Las tres capas siguen el mismo molde: módulo en `src/flights/<capa>/`, notebook delgado en `bronze/`, `silver_layer/` o `gold/`, y pruebas en `tests/` | Todo el repo se lee igual, y cualquier integrante puede seguir una tabla de punta a punta |
 | Pruebas automáticas en `tests/` con pytest | La consigna pide pruebas ejecutables sin correr el pipeline completo |
 | Análisis para tomar decisiones en `exploracion/`, guardados sin salidas | Dejan la evidencia de cada decisión sin subir datos al repo |
 | Catálogo y fechas como parámetros (widgets) | El mismo Job tiene que poder correr contra otro catálogo y otro rango |
+
+## Bronze
+
+| Decisión | Justificación |
+|---|---|
+| Los datos se guardan tal como llegan: CSV con todas las columnas como texto, y respuestas de las APIs como JSON sin interpretar | Bronze es la copia fiel de la fuente. Si una transformación de Silver tiene un error, se corrige y se vuelve a correr sin volver a descargar |
+| Toda fila lleva `_ingested_at` (cuándo se cargó) y `_batch_id` (en qué corrida); las de archivos, también `_source_file` | Trazabilidad: de cualquier dato de Silver o Gold se puede saber de qué archivo y de qué carga salió |
+| El archivo de la BTS (`referencias_bts/T_ONTIME_REPORTING.csv`) se ingesta como `bronze.bts_airport_codes` | Antes Silver lo leía directo del volume, con la ruta escrita a mano. Ahora toda fuente pasa por Bronze y la ruta depende del catálogo |
+| CSV: se reemplaza la tabla completa en cada corrida | El archivo es fijo; reemplazar deja siempre el mismo resultado |
+| APIs: `MERGE` por año (feriados) o por aeropuerto y rango (clima) | Re-ejecutable sin duplicar; permite agregar años o rangos sin borrar lo anterior |
+| Clima: los 50 aeropuertos de origen con más vuelos (parámetro `top_n`); empate por código | Límite gratuito de la API: un año para 50 aeropuertos pesa unas 782 de las 10.000 llamadas diarias. El notebook calcula el peso y corta antes de llamar si supera el límite. El desempate hace que la selección no cambie entre corridas |
+| Clima: reintentos con espera creciente (5, 10, 20, 40, 80 segundos) ante respuesta 429 o error del servidor; los errores del pedido (4xx) no se reintentan | Tolera cortes momentáneos de la API sin repetir pedidos que van a fallar igual. Los aeropuertos que fallan quedan en `bronze.ingestion_errors` y la corrida termina con error |
+| Clima: cada respuesta se guarda también como archivo JSON en el volume `openmeteo` | Queda una copia del crudo fuera de las tablas |
+
+## Silver
+
+| Decisión | Justificación |
+|---|---|
+| Mismas tablas y mismas columnas que la versión anterior de Silver | Gold depende de esas columnas; la reorganización no cambia ningún resultado |
+| Cada control de calidad se registra en `silver.quality_results`, pase o no pase, y recién después se corta la ejecución si falló uno grave | Lo pide la consigna. Queda evidencia de cada corrida (qué se midió, valor obtenido y esperado), incluso de las que fallaron |
+| Dos niveles: `error` (la tabla no se guarda) y `warning` (se registra y la carga sigue) | Separa lo que invalida la tabla (clave repetida, vuelos perdidos) de lo que conviene mirar pero no la invalida (valores de clima fuera de rango, cantidad de coordenadas corregidas distinta de 3) |
+| `quality_results` agrega filas en cada corrida, con un `run_id` común a todos los controles de esa carga; el Job puede pasar el suyo | Historial de calidad a lo largo del tiempo. Correr dos veces deja dos registros, pero las tablas de datos no se duplican |
+| Las tablas de datos se reemplazan completas en cada corrida y llevan su descripción en Unity Catalog | Re-ejecutable sin duplicar |
+| Flights se corre después de Airlines y Airports | Sus controles verifican que todo vuelo tenga su aerolínea y sus aeropuertos en Silver |
+| Flights: los vuelos de octubre traen un ID numérico de la BTS en vez del código IATA (486.165 vuelos, 8,35 %); se corrigen con las equivalencias de la BTS y se conservan los originales en `*_original` | Sin la corrección, esos vuelos no se vinculan con ningún aeropuerto. Controles: ningún ID con dos códigos, todos los IDs con equivalencia, y ningún ID numérico al final |
+| Flights: `flight_id` = hash de fecha, aerolínea, número, origen, destino y hora programada; se recalcula después de corregir los códigos | Clave estable y única (0 repetidas en 5.819.079 vuelos) |
+| Flights: horario `2400` = 00:00 del día siguiente | Es medianoche al final del día; como hora `24:00` no es una hora válida |
+| Airports: 3 aeropuertos sin coordenadas (ECP, PBG, UST) se completan con valores de fuentes externas, marcados en `coordinates_corrected`; nunca se pisa una coordenada que vino en el CSV | Sin coordenadas no se puede pedir el clima. La marca deja trazado qué dato no vino de la fuente |
+| Weather: la API devuelve las horas con un único desfase (sin horario de verano); se pasa a UTC con ese desfase y después a hora local con la zona horaria | `weather_datetime_local` es la hora local real, la misma que usan los vuelos. `weather_date` y `weather_hour` conservan la hora tal como vino de la API |
+| Holidays: `is_national_public_holiday` = feriado de todo el país y de tipo Public | Nager.Date también devuelve feriados que valen solo en algunos estados |
 
 ## Gold: reglas generales
 

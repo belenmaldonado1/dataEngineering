@@ -3,7 +3,8 @@ name = "flights"
 version = "0.1.0"
 description = "Pipeline Medallion de vuelos domésticos de EE.UU. 2015"
 requires-python = ">=3.10"
-dependencies = []
+# requests: llamadas a las APIs de clima y feriados (en Databricks ya viene instalado).
+dependencies = ["requests>=2.31"]
 
 [project.optional-dependencies]
 # En Databricks pyspark ya viene instalado; esto es para correr las pruebas fuera.
