@@ -30,12 +30,14 @@ def landing_path(catalog: str) -> str:
     return f"/Volumes/{catalog}/bronze/kaggle"
 
 
+def add_trace(df: DataFrame, batch_id: str, source_file: F.Column) -> DataFrame:
+    """Agrega de qué archivo salió cada fila (`_source_file`), cuándo se cargó
+    (`_ingested_at`) y en qué corrida (`_batch_id`)."""
+    return add_ingestion_columns(df.withColumn("_source_file", source_file), batch_id)
+
+
 def read_csv(spark: SparkSession, path: str, batch_id: str) -> DataFrame:
-    """Lee un CSV sin cambiar nada (todo como texto) y agrega de qué archivo
-    salió cada fila, cuándo se cargó y en qué corrida."""
-    df = (
-        spark.read.option("header", True)
-        .csv(path)
-        .withColumn("_source_file", F.col("_metadata.file_path"))
-    )
-    return add_ingestion_columns(df, batch_id)
+    """Lee un CSV sin cambiar nada (todo como texto) y agrega la trazabilidad.
+    La ruta del archivo de cada fila sale de la columna oculta `_metadata`."""
+    df = spark.read.option("header", True).csv(path)
+    return add_trace(df, batch_id, F.col("_metadata.file_path"))

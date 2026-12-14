@@ -2,9 +2,10 @@ import json
 
 import pytest
 import requests
+from pyspark.sql import functions as F
 
 from flights.bronze.holidays import fetch_holidays, years_between
-from flights.bronze.kaggle import read_csv
+from flights.bronze.kaggle import add_trace, read_csv
 from flights.bronze.weather import estimated_weight, fetch_with_retries, request_params, top_origin_airports
 
 
@@ -21,13 +22,28 @@ class FakeResponse:
 
 # --- Kaggle ---------------------------------------------------------------
 
+def test_la_trazabilidad_agrega_archivo_momento_y_corrida(spark):
+    df = spark.createDataFrame([("AA", "American Airlines Inc.")], "IATA_CODE string, AIRLINE string")
+
+    row = add_trace(df, "lote-1", F.lit("/Volumes/x/bronze/kaggle/airlines.csv")).first()
+
+    assert row.IATA_CODE == "AA"  # los datos no cambian
+    assert row._source_file.endswith("airlines.csv")
+    assert row._batch_id == "lote-1"
+    assert row._ingested_at is not None
+
+
 def test_el_csv_se_carga_como_texto_con_trazabilidad(spark, tmp_path):
     csv = tmp_path / "airlines.csv"
     csv.write_text("IATA_CODE,AIRLINE\nAA,American Airlines Inc.\nDL,Delta Air Lines Inc.\n")
 
     df = read_csv(spark, str(csv), "lote-1")
-
-    assert df.count() == 2
+    try:
+        assert df.count() == 2
+    except Exception as e:  # noqa: BLE001
+        if "DBFS_DISABLED" in str(e):
+            pytest.skip("Databricks serverless no permite leer archivos del disco local; corre en una PC")
+        raise
     assert dict(df.dtypes)["IATA_CODE"] == "string"  # Bronze no cambia tipos
     row = df.first()
     assert row._batch_id == "lote-1"
