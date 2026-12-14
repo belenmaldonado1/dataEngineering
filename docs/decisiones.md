@@ -12,6 +12,12 @@ Decisiones de diseño del pipeline, con su justificación. Sirve de base para el
 | Pruebas automáticas en `tests/` con pytest | La consigna pide pruebas ejecutables sin correr el pipeline completo |
 | Análisis para tomar decisiones en `exploracion/`, guardados sin salidas | Dejan la evidencia de cada decisión sin subir datos al repo |
 | Catálogo y fechas como parámetros (widgets) | El mismo Job tiene que poder correr contra otro catálogo y otro rango |
+| Las pruebas se corren en Databricks con `correr_pruebas.ipynb`, que reinicia Python antes de ejecutarlas | En las PC del grupo no hay Python instalado. Sin el reinicio, Python sigue usando los módulos de una corrida anterior aunque se haya hecho Pull |
+| La prueba que lee un CSV del disco se omite en serverless | Serverless no permite leer archivos locales (`DBFS_DISABLED`). La trazabilidad se prueba aparte con una tabla en memoria, y la lectura del CSV sí corre en una PC |
+
+### Resultado de las pruebas (corrida del 2026-12-13)
+
+**84 pruebas pasaron y 1 se omitió** (la lectura de CSV local, por la limitación de serverless), en 1 min 16 s. Cubren Bronze (APIs, reintentos, trazabilidad), Silver (limpieza y correcciones), Gold (dimensiones, hechos, tabla de ML y prevención de fuga de información) y los controles de calidad compartidos.
 
 ## Bronze
 
