@@ -1,0 +1,20 @@
+# Databricks Asset Bundle del TPI: define el Job que corre el pipeline completo.
+# Se despliega desde el Git folder de Databricks (botón Deploy) o con la CLI:
+#   databricks bundle deploy -t dev
+bundle:
+  name: flights_pipeline
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Catálogo de Unity Catalog donde están los schemas bronze, silver y gold.
+    default: g4-flights
+
+targets:
+  dev:
+    default: true
+    # development: el Job se crea con el prefijo [dev <usuario>] y el horario queda en pausa,
+    # así desplegar no dispara corridas ni gasto.
+    mode: development

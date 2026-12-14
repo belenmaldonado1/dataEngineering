@@ -1,0 +1,165 @@
+# Job de Lakeflow: Bronze -> Silver -> Gold con dependencias, parámetros y reintentos.
+# Las rutas de los notebooks son relativas a este archivo.
+# Sin cluster configurado, las tareas corren en cómputo serverless.
+
+resources:
+  jobs:
+    flights_pipeline:
+      name: tpi_vuelos_pipeline
+      description: >
+        Pipeline Medallion de vuelos domésticos de EE.UU. 2015: ingesta (Kaggle, BTS, Open-Meteo,
+        Nager.Date), limpieza con controles de calidad, modelo estrella y tabla de entrenamiento de ML.
+        Re-ejecutable: cada corrida deja el mismo resultado sin duplicar datos.
+
+      # Etiquetas de costo: permiten filtrar el gasto del Job en las tablas de facturación.
+      tags:
+        project: tpi-vuelos
+        team: g4
+        course: data-engineering-2026
+        cost_center: maestria
+        environment: dev
+
+      # Parámetros del Job: se pasan a todas las tareas y cada notebook lee los que usa.
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: start_date
+          default: "2015-01-01"
+        - name: end_date
+          default: "2015-12-31"
+        - name: top_n
+          default: "50"
+        - name: train_end
+          default: "2015-08-31"
+        - name: validation_end
+          default: "2015-10-31"
+        - name: run_id
+          default: "{{job.run_id}}"  # identifica la corrida en silver.quality_results
+        - name: simulate_failure
+          default: "false"           # "true" solo para demostrar el repair run
+
+      # Disparador: todos los lunes a las 6:00 (hora de Buenos Aires). Queda en pausa
+      # porque los datos de 2015 no cambian; se activa desde la pantalla del Job.
+      schedule:
+        quartz_cron_expression: "0 0 6 ? * MON"
+        timezone_id: America/Argentina/Buenos_Aires
+        pause_status: PAUSED
+
+      # Una sola corrida a la vez: dos corridas simultáneas escribirían las mismas tablas.
+      max_concurrent_runs: 1
+      timeout_seconds: 10800  # 3 horas para el Job completo
+
+      email_notifications:
+        no_alert_for_skipped_runs: true
+
+      tasks:
+        # ---------------- Bronze ----------------
+        - task_key: bronze_kaggle
+          notebook_task:
+            notebook_path: ../bronze/bronze_kaggle.ipynb
+          max_retries: 1
+          min_retry_interval_millis: 60000
+
+        - task_key: bronze_holidays
+          notebook_task:
+            notebook_path: ../bronze/bronze_holidays.ipynb
+          # API externa: puede fallar por un corte momentáneo.
+          max_retries: 3
+          min_retry_interval_millis: 300000
+          retry_on_timeout: true
+          timeout_seconds: 900
+
+        - task_key: bronze_weather
+          depends_on:
+            - task_key: bronze_kaggle  # usa los vuelos para elegir los aeropuertos
+          notebook_task:
+            notebook_path: ../bronze/bronze_weather.ipynb
+          # API externa con límite diario: además de los reintentos internos por llamada,
+          # la tarea entera se reintenta con 10 minutos de espera.
+          max_retries: 2
+          min_retry_interval_millis: 600000
+          retry_on_timeout: true
+          timeout_seconds: 3600
+
+        # ---------------- Silver ----------------
+        - task_key: silver_airlines
+          depends_on:
+            - task_key: bronze_kaggle
+          notebook_task:
+            notebook_path: ../silver_layer/01_Silver_Airlines.ipynb
+
+        - task_key: silver_airports
+          depends_on:
+            - task_key: bronze_kaggle
+          notebook_task:
+            notebook_path: ../silver_layer/02_Silver_Airports.ipynb
+
+        - task_key: silver_weather
+          depends_on:
+            - task_key: bronze_weather
+          notebook_task:
+            notebook_path: ../silver_layer/04_Silver_Weather.ipynb
+
+        - task_key: silver_holidays
+          depends_on:
+            - task_key: bronze_holidays
+          notebook_task:
+            notebook_path: ../silver_layer/05_Silver_Holidays.ipynb
+
+        - task_key: silver_flights
+          depends_on:
+            - task_key: silver_airlines   # controla que cada vuelo tenga su aerolínea
+            - task_key: silver_airports   # y sus aeropuertos
+            - task_key: bronze_weather    # y que los orígenes principales tengan clima
+          notebook_task:
+            notebook_path: ../silver_layer/03_Silver_Flights.ipynb
+
+        # ---------------- Gold A: modelo estrella ----------------
+        - task_key: gold_dim_airline
+          depends_on:
+            - task_key: silver_airlines
+          notebook_task:
+            notebook_path: ../gold/01_dim_airline.ipynb
+
+        - task_key: gold_dim_airport
+          depends_on:
+            - task_key: silver_airports
+            - task_key: silver_weather   # marca qué aeropuertos tienen clima
+          notebook_task:
+            notebook_path: ../gold/02_dim_airport.ipynb
+
+        - task_key: gold_dim_date
+          depends_on:
+            - task_key: silver_holidays
+          notebook_task:
+            notebook_path: ../gold/03_dim_date.ipynb
+
+        - task_key: gold_dim_weather
+          notebook_task:
+            notebook_path: ../gold/04_dim_weather.ipynb
+
+        - task_key: gold_fact_flights
+          depends_on:
+            - task_key: silver_flights
+            - task_key: silver_weather
+            - task_key: gold_dim_airline
+            - task_key: gold_dim_airport
+            - task_key: gold_dim_date
+            - task_key: gold_dim_weather
+          notebook_task:
+            notebook_path: ../gold/05_fact_flights.ipynb
+
+        - task_key: gold_consultas
+          depends_on:
+            - task_key: gold_fact_flights
+          notebook_task:
+            notebook_path: ../gold/06_consultas.ipynb
+
+        # ---------------- Gold B: tabla de ML ----------------
+        - task_key: gold_ml_training
+          depends_on:
+            - task_key: gold_fact_flights
+            - task_key: silver_weather
+            - task_key: silver_holidays
+          notebook_task:
+            notebook_path: ../gold/07_ml_flight_delay_training.ipynb

@@ -190,3 +190,17 @@ Cobertura de clima en `fact_flights`: los 4.717.063 vuelos (81 %) que salen de l
 | Mejora | Por qué podría servir | Por qué no se incluyó |
 |---|---|---|
 | Vacaciones escolares como predictora del modelo de ML | En vacaciones viajan más familias: vuelos llenos y aeropuertos congestionados | En EE.UU. no hay un calendario escolar nacional (cada estado o distrito fija el suyo) ni una API gratuita. Habría que armar una tabla manual con períodos aproximados (spring break en marzo, verano de mediados de junio a agosto, semana de Acción de Gracias, fiestas de fin de año), que sería un supuesto propio. El mes y la semana del año ya capturan parte de ese efecto |
+
+## Job de Lakeflow (`databricks.yml` y `resources/flights_job.yml`)
+
+| Decisión | Justificación |
+|---|---|
+| El Job se define como código (Databricks Asset Bundle) en el repo y se despliega desde el Git folder | Queda versionado y revisable junto con el código; cualquier integrante lo vuelve a crear igual, sin armar 16 tareas a mano |
+| Una tarea por notebook, con dependencias reales (no una cadena lineal) | Lo que no depende entre sí corre en paralelo (por ejemplo, feriados y clima), y en un repair run se vuelve a correr solo lo afectado |
+| Parámetros del Job (`catalog`, fechas, `top_n`, cortes de la partición) que llegan a todos los notebooks | El mismo Job corre contra otro catálogo o rango sin tocar código |
+| `run_id` = id de la corrida del Job | Todos los controles de Silver de una misma corrida quedan agrupados en `silver.quality_results` |
+| Reintentos en las tareas que llaman a APIs externas (feriados: 3 con 5 minutos de espera; clima: 2 con 10 minutos) y 1 en la lectura de los CSV | Son las que pueden fallar por motivos ajenos al código (cortes, límite de llamadas). Las transformaciones no se reintentan: si fallan, reintentar da el mismo error |
+| `max_concurrent_runs: 1` | Dos corridas simultáneas escribirían las mismas tablas |
+| Disparador semanal (lunes 6:00, hora de Buenos Aires), en pausa | Demuestra el disparador; queda en pausa porque los datos de 2015 no cambian y cada corrida tiene costo |
+| Etiquetas de costo (`project`, `team`, `course`, `cost_center`, `environment`) | Permiten filtrar el gasto del Job en las tablas de facturación del sistema |
+| Falla provocada con el parámetro `simulate_failure` en `gold_fact_flights` | Demostración del repair run: con `true` falla antes de escribir; se repara con `false` y solo se vuelven a correr esa tarea y las que dependen de ella (`gold_consultas`, `gold_ml_training`) |
