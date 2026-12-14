@@ -199,9 +199,19 @@ Cobertura de clima en `fact_flights`: los 4.717.063 vuelos (81 %) que salen de l
 | Una tarea por notebook, con dependencias reales (no una cadena lineal) | Lo que no depende entre sí corre en paralelo (por ejemplo, feriados y clima), y en un repair run se vuelve a correr solo lo afectado |
 | Parámetros del Job (`catalog`, fechas, `top_n`, cortes de la partición) que llegan a todos los notebooks | El mismo Job corre contra otro catálogo o rango sin tocar código |
 | `run_id` = id de la corrida del Job | Todos los controles de Silver de una misma corrida quedan agrupados en `silver.quality_results` |
-| Reintentos en las tareas que llaman a APIs externas (feriados: 3 con 5 minutos de espera; clima: 2 con 10 minutos) y 1 en la lectura de los CSV | Son las que pueden fallar por motivos ajenos al código (cortes, límite de llamadas). Las transformaciones no se reintentan: si fallan, reintentar da el mismo error |
+| Reintentos en las tareas que llaman a APIs externas (feriados: 3 con 5 minutos de espera; clima: 2 con 10 minutos) y 1 en la lectura de los CSV | Son las que pueden fallar por motivos ajenos al código (cortes, límite de llamadas). Las 12 transformaciones llevan `max_retries: 0` explícito: si fallan, reintentar da el mismo error. Hace falta ponerlo, porque serverless reintenta solo las tareas sin cantidad definida (se vio en la falla provocada: 2 intentos) |
 | `max_concurrent_runs: 1` | Dos corridas simultáneas escribirían las mismas tablas |
 | Disparador semanal (lunes 6:00, hora de Buenos Aires), en pausa | Demuestra el disparador; queda en pausa porque los datos de 2015 no cambian y cada corrida tiene costo |
-| Cómputo serverless en modo estándar (`performance_target: STANDARD`), no optimizado | Es más barato; el optimizado solo acelera el arranque, que en un proceso por lotes semanal no importa |
+| Cómputo serverless en modo estándar (`performance_target: STANDARD`), no optimizado | Es más barato. Costo en tiempo medido: la corrida completa pasó de 5 min 14 s (optimizado) a unos 15 min (estándar), porque cada tarea tarda más en arrancar. Para un proceso por lotes semanal, sin apuro, conviene el más barato |
 | Etiquetas de costo (`project`, `team`, `course`, `cost_center`, `environment`) | Permiten filtrar el gasto del Job en las tablas de facturación del sistema |
 | Falla provocada con el parámetro `simulate_failure` en `gold_fact_flights` | Demostración del repair run: con `true` falla antes de escribir; se repara con `false` y solo se vuelven a correr esa tarea y las que dependen de ella (`gold_consultas`, `gold_ml_training`) |
+
+### Resultado de las corridas del Job (2026-12-13)
+
+| Corrida | Parámetros | Resultado |
+|---|---|---|
+| 1. Corrida completa | Por defecto (modo optimizado) | 16 de 16 tareas correctas en 5 min 14 s. Las tareas sin dependencias entre sí corrieron en paralelo |
+| 2. Falla provocada | `simulate_failure = true` (modo estándar) | Bronze, Silver y las 4 dimensiones correctas; `gold_fact_flights` falló antes de escribir; `gold_consultas` y `gold_ml_training` quedaron en *Upstream failed* sin ejecutarse |
+| 3. Repair run de la corrida 2 | `simulate_failure = false` | Se volvieron a ejecutar solo las 3 tareas afectadas, dentro de la misma corrida (mismo Run ID); las otras 13 no se repitieron. Resultado: corrida correcta |
+
+Lineage registrado por Unity Catalog para el Job: 19 tablas de entrada y 21 de salida.

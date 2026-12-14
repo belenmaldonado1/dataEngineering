@@ -91,24 +91,28 @@ resources:
             - task_key: bronze_kaggle
           notebook_task:
             notebook_path: ../silver_layer/01_Silver_Airlines.ipynb
+          max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
 
         - task_key: silver_airports
           depends_on:
             - task_key: bronze_kaggle
           notebook_task:
             notebook_path: ../silver_layer/02_Silver_Airports.ipynb
+          max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
 
         - task_key: silver_weather
           depends_on:
             - task_key: bronze_weather
           notebook_task:
             notebook_path: ../silver_layer/04_Silver_Weather.ipynb
+          max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
 
         - task_key: silver_holidays
           depends_on:
             - task_key: bronze_holidays
           notebook_task:
             notebook_path: ../silver_layer/05_Silver_Holidays.ipynb
+          max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
 
         - task_key: silver_flights
           depends_on:
@@ -117,6 +121,7 @@ resources:
             - task_key: bronze_weather    # y que los orígenes principales tengan clima
           notebook_task:
             notebook_path: ../silver_layer/03_Silver_Flights.ipynb
+          max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
 
         # ---------------- Gold A: modelo estrella ----------------
         - task_key: gold_dim_airline
@@ -124,6 +129,7 @@ resources:
             - task_key: silver_airlines
           notebook_task:
             notebook_path: ../gold/01_dim_airline.ipynb
+          max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
 
         - task_key: gold_dim_airport
           depends_on:
@@ -131,16 +137,19 @@ resources:
             - task_key: silver_weather   # marca qué aeropuertos tienen clima
           notebook_task:
             notebook_path: ../gold/02_dim_airport.ipynb
+          max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
 
         - task_key: gold_dim_date
           depends_on:
             - task_key: silver_holidays
           notebook_task:
             notebook_path: ../gold/03_dim_date.ipynb
+          max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
 
         - task_key: gold_dim_weather
           notebook_task:
             notebook_path: ../gold/04_dim_weather.ipynb
+          max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
 
         - task_key: gold_fact_flights
           depends_on:
@@ -152,12 +161,14 @@ resources:
             - task_key: gold_dim_weather
           notebook_task:
             notebook_path: ../gold/05_fact_flights.ipynb
+          max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
 
         - task_key: gold_consultas
           depends_on:
             - task_key: gold_fact_flights
           notebook_task:
             notebook_path: ../gold/06_consultas.ipynb
+          max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
 
         # ---------------- Gold B: tabla de ML ----------------
         - task_key: gold_ml_training
@@ -167,3 +178,4 @@ resources:
             - task_key: silver_holidays
           notebook_task:
             notebook_path: ../gold/07_ml_flight_delay_training.ipynb
+          max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
