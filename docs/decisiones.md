@@ -201,7 +201,7 @@ Cobertura de clima en `fact_flights`: los 4.717.063 vuelos (81 %) que salen de l
 
 | Decisión | Justificación |
 |---|---|
-| El Job se define como código (Databricks Asset Bundle) en el repo y se despliega desde el Git folder | Queda versionado y revisable junto con el código; cualquier integrante lo vuelve a crear igual, sin armar 16 tareas a mano |
+| El Job se define como código (Databricks Asset Bundle) en el repo y se despliega desde el Git folder | Queda versionado y revisable junto con el código; cualquier integrante lo vuelve a crear igual, sin armar 15 tareas a mano |
 | Una tarea por notebook, con dependencias reales (no una cadena lineal) | Lo que no depende entre sí corre en paralelo (por ejemplo, feriados y clima), y en un repair run se vuelve a correr solo lo afectado |
 | Parámetros del Job (`catalog`, fechas, `top_n`, cortes de la partición) que llegan a todos los notebooks | El mismo Job corre contra otro catálogo o rango sin tocar código |
 | `run_id` = id de la corrida del Job | Todos los controles de Silver de una misma corrida quedan agrupados en `silver.quality_results` |
@@ -216,8 +216,8 @@ Cobertura de clima en `fact_flights`: los 4.717.063 vuelos (81 %) que salen de l
 
 | Corrida | Parámetros | Resultado |
 |---|---|---|
-| 1. Corrida completa | Por defecto (modo optimizado) | 16 de 16 tareas correctas en 5 min 14 s. Las tareas sin dependencias entre sí corrieron en paralelo |
+| 1. Corrida completa | Por defecto (modo optimizado) | 15 de 15 tareas correctas en 5 min 14 s. Las tareas sin dependencias entre sí corrieron en paralelo |
 | 2. Falla provocada | `simulate_failure = true` (modo estándar) | Bronze, Silver y las 4 dimensiones correctas; `gold_fact_flights` falló antes de escribir; `gold_consultas` y `gold_ml_training` quedaron en *Upstream failed* sin ejecutarse |
-| 3. Repair run de la corrida 2 | `simulate_failure = false` | Se volvieron a ejecutar solo las 3 tareas afectadas, dentro de la misma corrida (mismo Run ID); las otras 13 no se repitieron. Resultado: corrida correcta |
+| 3. Repair run de la corrida 2 | `simulate_failure = false` | Se volvieron a ejecutar solo las 3 tareas afectadas, dentro de la misma corrida (mismo Run ID); las otras 12 no se repitieron. Resultado: corrida correcta |
 
 Lineage registrado por Unity Catalog para el Job: 19 tablas de entrada y 21 de salida.
