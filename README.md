@@ -39,7 +39,7 @@ Los vuelos tienen clima solo si salen de los 50 aeropuertos con más vuelos (81 
 capas/
   bronze/        01_bronze_kaggle, 02_bronze_holidays, 03_bronze_weather
   silver/        01_silver_airlines … 05_silver_holidays
-  gold/          01_gold_dim_airline … 07_gold_ml_flight_delay_training
+  gold/          01_gold_dim_airline … 07_gold_ml_flight_delay_training, 08_gold_permisos
 src/flights/     lógica del pipeline, en módulos Python
   bronze/  silver/  gold/
   common/        controles de calidad, escritura de tablas y trazabilidad compartidos
@@ -88,7 +88,7 @@ Después de cualquier cambio en el repositorio hay que hacer Pull y volver a des
 
 ### Ejecutar
 
-Abrir el Job `tpi_vuelos_pipeline` y usar **Run now**. Corre 15 tareas (Bronze → Silver → Gold) en cómputo serverless; lo que no depende entre sí corre en paralelo.
+Abrir el Job `tpi_vuelos_pipeline` y usar **Run now**. Corre 16 tareas (Bronze → Silver → Gold, y al final el permiso de lectura de `gold`) en cómputo serverless; lo que no depende entre sí corre en paralelo.
 
 Parámetros del Job:
 
@@ -100,6 +100,7 @@ Parámetros del Job:
 | `train_end`, `validation_end` | `2015-08-31`, `2015-10-31` | Cortes de la partición de la tabla de ML |
 | `run_id` | id de la corrida | Agrupa los controles de calidad de una corrida |
 | `simulate_failure` | `false` | Con `true`, `gold_fact_flights` falla a propósito (para demostrar el repair run) |
+| `gold_reader` | vacío | Usuario o grupo de la cátedra que recibe lectura sobre `gold`. **Pendiente de completar.** Vacío = no se otorga nada |
 
 El disparador semanal (lunes 6:00, hora de Buenos Aires) queda en pausa: los datos de 2015 no cambian y cada corrida tiene costo.
 

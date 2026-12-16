@@ -37,6 +37,8 @@ resources:
           default: "{{job.run_id}}"  # identifica la corrida en silver.quality_results
         - name: simulate_failure
           default: "false"           # "true" solo para demostrar el repair run
+        - name: gold_reader
+          default: ""                # PENDIENTE: usuario o grupo de la cátedra (lectura de gold)
 
       # Disparador: todos los lunes a las 6:00 (hora de Buenos Aires). Queda en pausa
       # porque los datos de 2015 no cambian; se activa desde la pantalla del Job.
@@ -179,3 +181,12 @@ resources:
           notebook_task:
             notebook_path: ../capas/gold/07_gold_ml_flight_delay_training.ipynb
           max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
+
+        # ---------------- Permisos ----------------
+        - task_key: gold_permisos
+          depends_on:
+            - task_key: gold_consultas
+            - task_key: gold_ml_training
+          notebook_task:
+            notebook_path: ../capas/gold/08_gold_permisos.ipynb
+          max_retries: 0  # error de permisos: reintentar da el mismo resultado
