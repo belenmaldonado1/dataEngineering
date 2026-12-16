@@ -8,11 +8,11 @@ Decisiones de diseño del pipeline, con su justificación. Sirve de base para el
 |---|---|
 | La lógica vive en módulos Python (`src/flights/`) y los notebooks solo leen parámetros, llaman a esos módulos y guardan | La consigna pide módulos importables y notebooks delgados. Además permite probar la lógica con datos inventados, sin correr el pipeline |
 | Controles, escritura y trazabilidad compartidos en `src/flights/common/` (`quality.py`, `tables.py`, `ingestion.py`) | Se escriben una vez y los usan las tres capas; antes, en Silver, el mismo control estaba copiado en cada notebook |
-| Las tres capas siguen el mismo molde: módulo en `src/flights/<capa>/`, notebook delgado en `bronze/`, `silver_layer/` o `gold/`, y pruebas en `tests/` | Todo el repo se lee igual, y cualquier integrante puede seguir una tabla de punta a punta |
+| Las tres capas siguen el mismo molde: módulo en `src/flights/<capa>/`, notebook delgado en `capas/bronze/`, `capas/silver/` o `capas/gold/`, y pruebas en `tests/` | Todo el repo se lee igual, y cualquier integrante puede seguir una tabla de punta a punta |
 | Pruebas automáticas en `tests/` con pytest | La consigna pide pruebas ejecutables sin correr el pipeline completo |
 | Análisis para tomar decisiones en `exploracion/`, guardados sin salidas | Dejan la evidencia de cada decisión sin subir datos al repo |
 | Catálogo y fechas como parámetros (widgets) | El mismo Job tiene que poder correr contra otro catálogo y otro rango |
-| Las pruebas se corren en Databricks con `correr_pruebas.ipynb`, que reinicia Python antes de ejecutarlas | En las PC del grupo no hay Python instalado. Sin el reinicio, Python sigue usando los módulos de una corrida anterior aunque se haya hecho Pull |
+| Las pruebas se corren en Databricks con `tests/correr_pruebas.ipynb`, que reinicia Python antes de ejecutarlas | En las PC del grupo no hay Python instalado. Sin el reinicio, Python sigue usando los módulos de una corrida anterior aunque se haya hecho Pull |
 | La prueba que lee un CSV del disco se omite en serverless | Serverless no permite leer archivos locales (`DBFS_DISABLED`). La trazabilidad se prueba aparte con una tabla en memoria, y la lectura del CSV sí corre en una PC |
 
 ### Resultado de las pruebas (corrida del 2026-12-13)
@@ -119,7 +119,7 @@ Evidencia: `exploracion/01_cortes_clima.ipynb`.
 | Valores exactos de clima en la tabla de hechos (temperatura, mm, km/h, nubosidad) y hora del dato usado | Responde preguntas sin acceder a Silver, permite cambiar los cortes sin volver a cruzar y deja trazabilidad del cruce |
 | Vuelos de orígenes sin clima: `weather_key` 0 y valores de clima nulos | Se conservan todos los vuelos sin inventar clima |
 
-## Consultas de la consigna (gold/06_consultas.ipynb)
+## Consultas de la consigna (capas/gold/06_gold_consultas.ipynb)
 
 | Decisión | Justificación |
 |---|---|
@@ -174,18 +174,18 @@ Historial nulo: 10.977 vuelos sin historial de aerolínea ni de origen, todos en
 
 | Tabla | Tipo | Filas | Clave | Notebook |
 |---|---|---|---|---|
-| `dim_airline` | Dimensión | 14 | `airline_code` | `gold/01_dim_airline` |
-| `dim_airport` | Dimensión | 322 (50 con clima, 3 con coordenadas corregidas) | `airport_code` | `gold/02_dim_airport` |
-| `dim_date` | Dimensión | 365 (104 de fin de semana, 13 con feriado) | `date_key` | `gold/03_dim_date` |
-| `dim_weather` | Dimensión | 25 (24 combinaciones + "Sin dato") | `weather_key` | `gold/04_dim_weather` |
-| `fact_flights` | Hechos | 5.819.079 (89.884 cancelados, 15.187 desviados, 18,6 % de llegadas demoradas) | `flight_id` | `gold/05_fact_flights` |
-| `ml_flight_delay_training` | Tabla de ML | 4.636.797 (40 columnas) | `flight_id` | `gold/07_ml_flight_delay_training` |
-| `ml_flight_delay_training_dictionary` | Diccionario de datos | 1 fila por columna de la tabla de ML | `column_name` | `gold/07_ml_flight_delay_training` |
-| `ml_flight_delay_training_log` | Registro de filas | 8 | `position` (orden, sin clave declarada) | `gold/07_ml_flight_delay_training` |
+| `dim_airline` | Dimensión | 14 | `airline_code` | `capas/gold/01_gold_dim_airline` |
+| `dim_airport` | Dimensión | 322 (50 con clima, 3 con coordenadas corregidas) | `airport_code` | `capas/gold/02_gold_dim_airport` |
+| `dim_date` | Dimensión | 365 (104 de fin de semana, 13 con feriado) | `date_key` | `capas/gold/03_gold_dim_date` |
+| `dim_weather` | Dimensión | 25 (24 combinaciones + "Sin dato") | `weather_key` | `capas/gold/04_gold_dim_weather` |
+| `fact_flights` | Hechos | 5.819.079 (89.884 cancelados, 15.187 desviados, 18,6 % de llegadas demoradas) | `flight_id` | `capas/gold/05_gold_fact_flights` |
+| `ml_flight_delay_training` | Tabla de ML | 4.636.797 (40 columnas) | `flight_id` | `capas/gold/07_gold_ml_flight_delay_training` |
+| `ml_flight_delay_training_dictionary` | Diccionario de datos | 1 fila por columna de la tabla de ML | `column_name` | `capas/gold/07_gold_ml_flight_delay_training` |
+| `ml_flight_delay_training_log` | Registro de filas | 8 | `position` (orden, sin clave declarada) | `capas/gold/07_gold_ml_flight_delay_training` |
 
 Cobertura de clima en `fact_flights`: los 4.717.063 vuelos (81 %) que salen de los 50 aeropuertos con clima encontraron su hora de clima (0 "Sin dato"); los 1.102.016 restantes quedan en "Sin dato". Con clima en 50 de 322 aeropuertos se cubre el 81 % de los vuelos.
 
-### Resultados principales de las consultas (`gold/06_consultas`)
+### Resultados principales de las consultas (`capas/gold/06_gold_consultas`)
 
 - **Consulta 1:** septiembre y octubre son los meses más puntuales; los picos están en febrero, junio–julio y diciembre. Spirit es la menos puntual (47,4 % en junio); Hawaiian, Alaska y Delta las más puntuales. US Airways tiene datos solo de enero a junio, por la fusión con American (que pasa de 44.360 a 81.434 vuelos en julio).
 - **Consulta 2:** en los 10 aeropuertos con más vuelos (ATL, ORD, DFW, DEN, LAX, SFO, IAH, PHX, LAS, MSP; 2.102.674 vuelos que salieron), la lluvia es el factor principal: de 8,9 minutos de retraso promedio sin lluvia y con viento calmo se pasa a 34–50,9 minutos con lluvia moderada. El viento suma dentro de cada nivel de lluvia. La lluvia fuerte no es concluyente (grupos de 243 a 707 vuelos).
