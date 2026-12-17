@@ -33,6 +33,15 @@ Un catálogo de Unity Catalog (por defecto `g4-flights`) con un esquema por capa
 
 Los vuelos tienen clima solo si salen de los 50 aeropuertos con más vuelos (81 % de los vuelos). Los demás siguen en el pipeline con la categoría de clima "Sin dato".
 
+### Infraestructura en Azure
+
+Un único Resource Group, `data-engineering` (Brazil South), con:
+
+- **Workspace de Azure Databricks:** `adw-mcd2026dataengineering`.
+- **Storage Account ADLS Gen2:** `adlsmcddataengineering`.
+- **Access Connector:** `acd-maldonado-mcd2026`, la identidad con la que Unity Catalog accede al storage.
+- **External Location:** `clase3-container` (`abfss://clase3-practica@adlsmcddataengineering.dfs.core.windows.net/clase3`), raíz de almacenamiento del catálogo `g4-flights`.
+
 ## Estructura del repositorio
 
 ```

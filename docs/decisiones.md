@@ -2,6 +2,21 @@
 
 Decisiones de diseño del pipeline, con su justificación. Sirve de base para el README y el informe.
 
+## Infraestructura en Azure
+
+Todos los recursos fueron creados por el grupo, en el Resource Group `data-engineering` (región Brazil South):
+
+| Recurso | Nombre | Para qué |
+|---|---|---|
+| Workspace de Azure Databricks | `adw-mcd2026dataengineering` | Notebooks, Job, Git folder y Unity Catalog |
+| Storage Account ADLS Gen2 | `adlsmcddataengineering` | Almacenamiento físico de los volúmenes y las tablas |
+| Access Connector for Azure Databricks | `acd-maldonado-mcd2026` | Identidad con la que Unity Catalog accede a la Storage Account |
+| External Location de Unity Catalog | `clase3-container` → `abfss://clase3-practica@adlsmcddataengineering.dfs.core.windows.net/clase3` | Raíz de almacenamiento del catálogo `g4-flights` |
+
+| Decisión | Justificación |
+|---|---|
+| Se reutilizó la External Location creada en la práctica de la clase 3 como raíz del catálogo | Ya estaba gobernada por Unity Catalog sobre la Storage Account propia, con su credencial; crear otra igual no agregaba nada. Así las tablas administradas del catálogo quedan en el storage del grupo y no en el almacenamiento por defecto del metastore |
+
 ## Organización del código
 
 | Decisión | Justificación |
