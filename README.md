@@ -102,7 +102,7 @@ Parámetros del Job:
 | `simulate_failure` | `false` | Con `true`, `gold_fact_flights` falla a propósito (para demostrar el repair run) |
 | `gold_reader` | vacío | Usuario o grupo de la cátedra que recibe lectura sobre `gold`. **Pendiente de completar.** Vacío = no se otorga nada |
 
-El disparador semanal (lunes 6:00, hora de Buenos Aires) queda en pausa: los datos de 2015 no cambian y cada corrida tiene costo.
+El disparador de producción es diario (6:00, hora de Buenos Aires), porque los vuelos y el clima se generan todos los días. Queda en pausa: los datos de 2015 no cambian y cada corrida tiene costo.
 
 Cada notebook también se puede correr a mano, en el orden de su numeración dentro de cada capa.
 

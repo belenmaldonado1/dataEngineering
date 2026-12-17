@@ -40,10 +40,11 @@ resources:
         - name: gold_reader
           default: ""                # PENDIENTE: usuario o grupo de la cátedra (lectura de gold)
 
-      # Disparador: todos los lunes a las 6:00 (hora de Buenos Aires). Queda en pausa
-      # porque los datos de 2015 no cambian; se activa desde la pantalla del Job.
+      # Disparador de producción: todos los días a las 6:00 (hora de Buenos Aires),
+      # porque vuelos y clima se generan a diario. Queda en pausa porque los datos de
+      # 2015 no cambian; se activa desde la pantalla del Job.
       schedule:
-        quartz_cron_expression: "0 0 6 ? * MON"
+        quartz_cron_expression: "0 0 6 * * ?"
         timezone_id: America/Argentina/Buenos_Aires
         pause_status: PAUSED
 
@@ -100,6 +101,7 @@ resources:
           notebook_task:
             notebook_path: ../capas/silver/01_silver_airlines.ipynb
           max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
+          disable_auto_optimization: true  # sin reintentos automáticos de serverless
 
         - task_key: silver_airports
           depends_on:
@@ -107,6 +109,7 @@ resources:
           notebook_task:
             notebook_path: ../capas/silver/02_silver_airports.ipynb
           max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
+          disable_auto_optimization: true  # sin reintentos automáticos de serverless
 
         - task_key: silver_weather
           depends_on:
@@ -114,6 +117,7 @@ resources:
           notebook_task:
             notebook_path: ../capas/silver/04_silver_weather.ipynb
           max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
+          disable_auto_optimization: true  # sin reintentos automáticos de serverless
 
         - task_key: silver_holidays
           depends_on:
@@ -121,6 +125,7 @@ resources:
           notebook_task:
             notebook_path: ../capas/silver/05_silver_holidays.ipynb
           max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
+          disable_auto_optimization: true  # sin reintentos automáticos de serverless
 
         - task_key: silver_flights
           depends_on:
@@ -130,6 +135,7 @@ resources:
           notebook_task:
             notebook_path: ../capas/silver/03_silver_flights.ipynb
           max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
+          disable_auto_optimization: true  # sin reintentos automáticos de serverless
 
         # ---------------- Gold A: modelo estrella ----------------
         - task_key: gold_dim_airline
@@ -138,6 +144,7 @@ resources:
           notebook_task:
             notebook_path: ../capas/gold/01_gold_dim_airline.ipynb
           max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
+          disable_auto_optimization: true  # sin reintentos automáticos de serverless
 
         - task_key: gold_dim_airport
           depends_on:
@@ -146,6 +153,7 @@ resources:
           notebook_task:
             notebook_path: ../capas/gold/02_gold_dim_airport.ipynb
           max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
+          disable_auto_optimization: true  # sin reintentos automáticos de serverless
 
         - task_key: gold_dim_date
           depends_on:
@@ -153,11 +161,13 @@ resources:
           notebook_task:
             notebook_path: ../capas/gold/03_gold_dim_date.ipynb
           max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
+          disable_auto_optimization: true  # sin reintentos automáticos de serverless
 
         - task_key: gold_dim_weather
           notebook_task:
             notebook_path: ../capas/gold/04_gold_dim_weather.ipynb
           max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
+          disable_auto_optimization: true  # sin reintentos automáticos de serverless
 
         - task_key: gold_fact_flights
           depends_on:
@@ -170,6 +180,7 @@ resources:
           notebook_task:
             notebook_path: ../capas/gold/05_gold_fact_flights.ipynb
           max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
+          disable_auto_optimization: true  # sin reintentos automáticos de serverless
 
         - task_key: gold_consultas
           depends_on:
@@ -177,6 +188,7 @@ resources:
           notebook_task:
             notebook_path: ../capas/gold/06_gold_consultas.ipynb
           max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
+          disable_auto_optimization: true  # sin reintentos automáticos de serverless
 
         # ---------------- Gold B: tabla de ML ----------------
         - task_key: gold_ml_training
@@ -187,6 +199,7 @@ resources:
           notebook_task:
             notebook_path: ../capas/gold/07_gold_ml_flight_delay_training.ipynb
           max_retries: 0  # error de datos o de código: reintentar da el mismo resultado
+          disable_auto_optimization: true  # sin reintentos automáticos de serverless
 
         # ---------------- Permisos ----------------
         - task_key: gold_permisos
@@ -196,3 +209,4 @@ resources:
           notebook_task:
             notebook_path: ../capas/gold/08_gold_permisos.ipynb
           max_retries: 0  # error de permisos: reintentar da el mismo resultado
+          disable_auto_optimization: true  # sin reintentos automáticos de serverless

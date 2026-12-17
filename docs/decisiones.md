@@ -205,14 +205,14 @@ Cobertura de clima en `fact_flights`: los 4.717.063 vuelos (81 %) que salen de l
 | Una tarea por notebook, con dependencias reales (no una cadena lineal) | Lo que no depende entre sí corre en paralelo (por ejemplo, feriados y clima), y en un repair run se vuelve a correr solo lo afectado |
 | Parámetros del Job (`catalog`, fechas, `top_n`, cortes de la partición) que llegan a todos los notebooks | El mismo Job corre contra otro catálogo o rango sin tocar código |
 | `run_id` = id de la corrida del Job | Todos los controles de Silver de una misma corrida quedan agrupados en `silver.quality_results` |
-| Reintentos en las tareas que llaman a APIs externas (feriados: 3 con 5 minutos de espera; clima: 2 con 10 minutos) y 1 en la lectura de los CSV | Son las que pueden fallar por motivos ajenos al código (cortes, límite de llamadas). Las 12 transformaciones llevan `max_retries: 0` explícito: si fallan, reintentar da el mismo error. Hace falta ponerlo, porque serverless reintenta solo las tareas sin cantidad definida (se vio en la falla provocada: 2 intentos) |
+| Reintentos en las tareas que llaman a APIs externas (feriados: 3 con 5 minutos de espera; clima: 2 con 10 minutos) y 1 en la lectura de los CSV | Son las que pueden fallar por motivos ajenos al código (cortes, límite de llamadas). Las 12 transformaciones y `gold_permisos` llevan `max_retries: 0` y `disable_auto_optimization: true`: si fallan, reintentar da el mismo error. Hacen falta los dos, porque la auto-optimización de serverless reintenta por su cuenta hasta 3 veces aunque `max_retries` sea 0 (se vio en la falla provocada: `gold_fact_flights` hizo 3 intentos) |
 | Última tarea `gold_permisos`: da `USE CATALOG`, `USE SCHEMA` y `SELECT` sobre `gold` al usuario del parámetro `gold_reader`; vacío no otorga nada | La consigna pide lectura de `gold` para la cátedra. Como tarea del Job queda versionado y se vuelve a aplicar en cada corrida. El permiso es sobre el esquema, así alcanza también a tablas futuras. Usuario pendiente: lo define la cátedra |
 | Notificación por mail a los tres integrantes solo cuando el Job falla, a nivel de Job | Alguien se entera de la falla sin tener que mirar el Job. Un solo mail por corrida (no uno por tarea), y ninguno cuando sale bien, para que los avisos no se ignoren |
 | `max_concurrent_runs: 1` | Dos corridas simultáneas escribirían las mismas tablas |
-| Disparador semanal (lunes 6:00, hora de Buenos Aires), en pausa | Demuestra el disparador; queda en pausa porque los datos de 2015 no cambian y cada corrida tiene costo |
-| Cómputo serverless en modo estándar (`performance_target: STANDARD`), no optimizado | Es más barato. Costo en tiempo medido: la corrida completa pasó de 5 min 14 s (optimizado) a unos 15 min (estándar), porque cada tarea tarda más en arrancar. Para un proceso por lotes semanal, sin apuro, conviene el más barato |
+| Disparador de producción: programado diario (6:00, hora de Buenos Aires), en pausa | Los vuelos y el clima se generan todos los días, y la API de clima se consulta por fecha, no por archivo; por eso conviene un horario fijo y no un disparador por llegada de archivos. Semanal dejaría los datos con hasta una semana de atraso. A las 6:00 ya están los datos del día anterior y el tablero queda listo al empezar el día. Queda en pausa porque los datos de 2015 no cambian y cada corrida tiene costo |
+| Cómputo serverless en modo estándar (`performance_target: STANDARD`), no optimizado | Es más barato. Costo en tiempo medido: la corrida completa pasó de 5 min 14 s (optimizado) a unos 15 min (estándar), porque cada tarea tarda más en arrancar. Para un proceso por lotes diario que corre de madrugada, sin apuro, conviene el más barato |
 | Etiquetas de costo (`project`, `team`, `course`, `cost_center`, `environment`) | Permiten filtrar el gasto del Job en las tablas de facturación del sistema |
-| Falla provocada con el parámetro `simulate_failure` en `gold_fact_flights` | Demostración del repair run: con `true` falla antes de escribir; se repara con `false` y solo se vuelven a correr esa tarea y las que dependen de ella (`gold_consultas`, `gold_ml_training`) |
+| Falla provocada con el parámetro `simulate_failure` en `gold_fact_flights` | Demostración del repair run: con `true` falla antes de escribir; se repara con `false` y solo se vuelven a correr esa tarea y las que dependen de ella (`gold_consultas`, `gold_ml_training`, `gold_permisos`) |
 
 ### Resultado de las corridas del Job (2026-12-13)
 
@@ -223,3 +223,13 @@ Cobertura de clima en `fact_flights`: los 4.717.063 vuelos (81 %) que salen de l
 | 3. Repair run de la corrida 2 | `simulate_failure = false` | Se volvieron a ejecutar solo las 3 tareas afectadas, dentro de la misma corrida (mismo Run ID); las otras 12 no se repitieron. Resultado: corrida correcta |
 
 Lineage registrado por Unity Catalog para el Job: 19 tablas de entrada y 21 de salida.
+
+### Corridas con las 16 tareas y el aviso por mail (2026-12-17)
+
+| Corrida | Parámetros | Resultado |
+|---|---|---|
+| 1. Corrida completa | Por defecto (modo estándar) | 16 de 16 tareas correctas en 23 min 15 s |
+| 2. Falla provocada | `simulate_failure = true` | `gold_fact_flights` falló a los 14 min 51 s; `gold_consultas`, `gold_ml_training` y `gold_permisos` quedaron en *Upstream failed*. Llegó un solo mail de aviso a los integrantes. `gold_fact_flights` hizo 3 intentos por la auto-optimización de serverless, aunque tenía `max_retries: 0`; por eso después se agregó `disable_auto_optimization: true` |
+| 3. Repair run de la corrida 2 | `simulate_failure = false` | Se volvieron a ejecutar solo las 4 tareas afectadas, dentro de la misma corrida; las otras 12 no se repitieron. Resultado: corrida correcta |
+
+No se informa el costo en dinero: las tablas de facturación del sistema (`system.billing`) requieren permisos de administrador.
